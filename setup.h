@@ -46,7 +46,13 @@
 #define SPI_TX LORA_MOSI
 #define SPI_SCK LORA_SCK
 
+// TX power in dBm (-9 to +22); set with cmake -DRADIO_TXPOWER_DBM=...
+#ifndef RADIO_TXPOWER_DBM
+#define RADIO_TXPOWER_DBM 7
+#endif
+
 extern PicoHal* hal;
-extern SX1262 radio;    
+extern Module* module;  // kept so the sketch can set the RF switch state itself
+extern SX1262 radio;
 
 uint16_t make_radio();

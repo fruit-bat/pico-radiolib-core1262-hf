@@ -52,14 +52,16 @@ int main() {
       // packet was successfully received
       printf("%d success!\n", state);
 
-      // print the data of the packet
-     // printf("[SX1262] Data:\t\t %s\n", byteArr);
+      // print only the bytes received, not the whole buffer
+      size_t len = radio.getPacketLength();
+      if (len > sizeof(buf)) len = sizeof(buf);
+      printf("[SX1262] Length:\t\t%u bytes\n", (unsigned)len);
       printf("[SX1262] HEX: ");
-      for(size_t i = 0; i < sizeof(buf); i++) {
+      for(size_t i = 0; i < len; i++) {
         printf("%02X ", buf[i]);
       }
       printf("\n[SX1262] ASCII: ");
-      for(size_t i = 0; i < sizeof(buf); i++) {
+      for(size_t i = 0; i < len; i++) {
         if(buf[i] >= 32 && buf[i] <= 126) {
           printf("%c", buf[i]);
         } else {
@@ -78,7 +80,7 @@ int main() {
       printf("[SX1262] SNR:\t\t%f dB\n", radio.getSNR());
 
       // print frequency error
-      printf("[SX1262] Frequency error:\t%f Hz\n", radio.getFrequencyError());
+      printf("[SX1262] Frequency error:\t%ld Hz\n", (long)radio.getFrequencyError());
 
     } else if (state == RADIOLIB_ERR_RX_TIMEOUT) {
       // timeout occurred while waiting for a packet

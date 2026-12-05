@@ -56,7 +56,7 @@ int main() {
       printf("failed, code %d\n", state);
 
     }
-      // wait for a second before transmitting again
+      // wait 10 s before transmitting again
       hal->delay(10000);
 
   }

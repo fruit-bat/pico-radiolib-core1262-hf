@@ -36,13 +36,15 @@ PicoHal* hal = new PicoHal(
   SPI_SCK
 );
 
-SX1262 radio = new Module(
+Module* module = new Module(
   hal, 
   LORA_CS, 
   LORA_DIO1, 
   LORA_RST, 
   LORA_BUSY
 );
+
+SX1262 radio(module);
 
 uint16_t make_radio() {
 
@@ -56,30 +58,46 @@ uint16_t make_radio() {
   // It contains an RTC6603SP SPDT antenna switch
   radio.setRfSwitchPins(LORA_RXEN, LORA_TXEN);
 
+  // setRfSwitchPins() makes RXEN and TXEN outputs but leaves them both low
+  // until the first receive or transmit, and the RTC6603SP has no defined
+  // state for that. Start in RX.
+  module->setRfSwitchState(Module::MODE_RX);
+
 //  radio.invertIQ(true);   // start false, then try true
 //  radio.setDio1Action(IrqDio1);
 
-  int16_t state = radio.begin(
-    868.2, // frequency in MHz
-    125.0, // bandwidth in kHz
-    8,     // spreading factor, 7-12 for LoRa
-    5,     // coding rate denominator, 4-8 (4 means no coding)
-    0x12,  // sync word, 0x12 for private LoRa networks, 0x34 for public LoRa networks
-    7,     // output power in dBm, -9 to +22
-    18,    // preamble length in symbols
-    1.8,   // TCXO voltage
-    false  // Use LDO regulator instead of DC-DC (SX1262 only)
-  );
+  // TCXO voltage and regulator are set before begin().
+  radio.tcxoVoltage = RadioLibTCXOVoltage_t::Voltage1V8;
+  radio.useRegulatorLDO = false;  // DC-DC (LDO works too)
 
+  ConfigLoRa_t config;
+  config.frequency = 868200000;           // Hz
+  config.bandwidth = 125000;              // Hz
+  config.spreadingFactor = 8;             // 7-12 for LoRa
+  config.codingRate = 5;                  // coding rate denominator, 4-8 (4 means no coding)
+  config.syncWord = 0x12;                 // 0x12 for private LoRa networks, 0x34 for public LoRa networks
+  config.power = RADIO_TXPOWER_DBM;       // dBm, -9 to +22
+  config.preambleLength = 18;             // symbols
+
+  int16_t state = radio.begin(config);
   if (state != RADIOLIB_ERR_NONE) {
     printf("failed begin, code %d\n", state);
     return 1;
   }
 
+  // begin() always makes DIO2 drive an RF switch. On the Core1262 the switch
+  // is RXEN/TXEN and DIO2 only goes to a module pin, so turn that off.
+  state = radio.setDio2AsRfSwitch(false);
+  if (state != RADIOLIB_ERR_NONE) {
+    printf("failed setDio2AsRfSwitch, code %d\n", state);
+    return 1;
+  }
+
   hal->delay(10);  // after setTCXO, wait for the TCXO to stabilize before doing anything else with the radio
 
+  printf("[SX1262] %.1f MHz, 125 kHz, SF8, CR 4/5, sync 0x12, %d dBm, preamble 18\n",
+         config.frequency / 1e6, (int)config.power);
   printf("Initialise success!\n");
 
   return 0;
 }
-
